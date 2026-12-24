@@ -1,10 +1,11 @@
 ## Interface: 16001
 ## Title: ShiftAlarm
-## Notes: Big on-screen warning when Mana won't cover shifting back into Cat Form. Works in combat.
-## Notes-ruRU: Крупное предупреждение посреди экрана, когда маны не хватит вернуться в облик кошки. Работает в бою. /sal
-## Version: 0.1.0
+## Notes: Big on-screen feral PvP helper: Mana for shifting back and what to press now. Works in combat.
+## Notes-ruRU: Крупно посреди экрана: хватит ли маны на облик и что жать сейчас. Работает в бою. /sal
+## Version: 0.2.0
 ## IconTexture: Interface\Icons\Ability_Druid_CatForm
 ## SavedVariablesPerCharacter: ShiftAlarmDB
 ## OptionalDeps: Formwise
 
 ShiftAlarm.lua
+NextPress.lua

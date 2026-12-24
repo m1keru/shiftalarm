@@ -5,6 +5,9 @@
 -- маны хватает — полоса полная, окно с предупреждением нулевой ширины; не хватает — полоса пустая,
 -- окно во всю ширину. Сравнивает движок, а не код. Тот же приём использует Formwise.
 
+local _, ns = ...
+ns = ns or {}
+
 local MANA = (Enum and Enum.PowerType and Enum.PowerType.Mana) or 0
 local CAT_FORM = 768
 -- Целительное прикосновение, ранги 1-11: по умолчанию берётся старший изученный.
@@ -47,6 +50,9 @@ local function known(spellID)
     return ok and not isSecret(v) and v == true
 end
 
+-- Общее с NextPress.lua.
+ns.print, ns.manaCost, ns.known = print, manaCost, known
+
 local function defaultHeal()
     for i = #HEALING_TOUCH, 1, -1 do
         if known(HEALING_TOUCH[i]) then
@@ -69,6 +75,7 @@ local function refreshCosts()
         healCost = db.healCost -- после /reload в бою стоимость секретна: берём запомненную
     end
     db.healCost = healCost
+    if ns.refresh then ns.refresh() end
 end
 
 -- Предупреждение: невидимая полоса на весь root и окно от конца её заливки до правого края.
@@ -150,6 +157,7 @@ local function setUnlocked(on)
     else
         update()
     end
+    if ns.setUnlocked then ns.setUnlocked(on) end
 end
 
 local function build()
@@ -176,6 +184,7 @@ local function status()
             or "старшее Целительное прикосновение",
         db.combatOnly and "только в бою" or "всегда"))
     print("/sal unlock | lock | heal <id или название | off> | always | reset")
+    print("/sal hint | sound | bear <% здоровья> | window <% здоровья> | combo <1-5> | stun <сек> | test")
 end
 
 local function slash(msg)
@@ -213,7 +222,7 @@ local function slash(msg)
         db.point, db.relPoint, db.x, db.y = DEFAULTS.point, nil, DEFAULTS.x, DEFAULTS.y
         root:ClearAllPoints()
         root:SetPoint(db.point, UIParent, db.point, db.x, db.y)
-    else
+    elseif not (ns.slash and ns.slash(cmd, arg)) then
         status()
     end
 end
@@ -243,6 +252,7 @@ events:SetScript("OnEvent", function(self, event, unit)
         self:RegisterUnitEvent("UNIT_MAXPOWER", "player")
         refreshCosts()
         update()
+        if ns.login then ns.login(db, root) end
     elseif event == "PLAYER_REGEN_DISABLED" then
         inCombat = true
         update()
