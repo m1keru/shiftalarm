@@ -2,7 +2,7 @@
 ## Title: ShiftAlarm
 ## Notes: Big on-screen feral PvP helper: Mana for shifting back and what to press now. Works in combat.
 ## Notes-ruRU: Крупно посреди экрана: хватит ли маны на облик и что жать сейчас. Работает в бою. /sal
-## Version: 0.2.0
+## Version: @project-version@
 ## IconTexture: Interface\Icons\Ability_Druid_CatForm
 ## SavedVariablesPerCharacter: ShiftAlarmDB
 ## OptionalDeps: Formwise

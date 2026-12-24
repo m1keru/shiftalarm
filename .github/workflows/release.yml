@@ -1,0 +1,29 @@
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+      # Нужен только для CurseForge: заработает вместе с X-Curse-Project-ID в .toc.
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tests
+        run: |
+          sudo apt-get update && sudo apt-get install -y lua5.1
+          lua5.1 tests/mock.lua ShiftAlarm.lua
+          lua5.1 tests/next.lua
+      - uses: BigWigsMods/packager@v2
+        with:
+          # WowUp узнаёт клиент по окончанию -forever.zip
+          args: -n "{package-name}-{project-version}-forever"
