@@ -21,7 +21,9 @@ local function newRegion()
   function mt:CreateTexture() return newRegion() end
   function mt:CreateFontString() return newRegion() end
   function mt:GetFrameLevel() return 1 end
-  function mt:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
+  function mt:SetScale(v) self.scale = v end
+  function mt:SetPoint(...) if select("#", ...) == 5 then self.pt = { ... } end end
+  function mt:GetPoint() local p = self.pt; return p[1], p[2], p[3], p[4], p[5] end
   function mt:SetScript(k, f) rawset(self, k, f) end
   return setmetatable({ shown = true, alpha = 1 }, mt)
 end
@@ -207,6 +209,17 @@ SlashCmdList.SHIFTALARM("hint"); expect("hint выкл: тревога оста�
 S.hp = 3000; expect("hint выкл: подсказок нет", nil)
 S.combat = false; fire("PLAYER_REGEN_ENABLED"); expect("после боя пусто", nil)
 SlashCmdList.SHIFTALARM("unlock"); assert(seen() == "claw"); SlashCmdList.SHIFTALARM("lock"); expect("lock", nil)
+
+-- Масштаб: блок меняет размер, но не место; перетаскивание в чужом масштабе место не искажает.
+reset()
+local root = frames[2]
+SlashCmdList.SHIFTALARM("scale 150")
+assert(root.scale == 1.5 and ns.action.scale == 1.5 and root.pt[5] == -100, "масштаб 150")
+root.OnDragStop(root); assert(ShiftAlarmDB.y == -150, "место после перетаскивания")
+SlashCmdList.SHIFTALARM("scale 300"); SlashCmdList.SHIFTALARM("scale"); assert(ShiftAlarmDB.scale == 1.5, "вне диапазона не принимается")
+SlashCmdList.SHIFTALARM("reset"); assert(root.pt[5] == -100 and root.scale == 1.5, "reset возвращает место, не размер")
+boot(); assert(frames[2].scale == 1.5 and ns.action.scale == 1.5, "масштаб пережил /reload")
+reset(); fight()
 
 -- /reload посреди боя: стоимость скрыта, берётся сохранённая.
 S.combat = true; S.hp = 1000; boot(); expect("reload в бою", "bear")

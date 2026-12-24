@@ -9,6 +9,7 @@ Get Addons → Install from URL → `https://github.com/m1keru/shiftalarm`, кл
 ## Команды
 
 - `/sal unlock`, `/sal lock`: передвинуть блок и закрепить
+- `/sal scale 120`: размер в процентах, от 50 до 200
 - `/sal hint`, `/sal sound`: включить или выключить подсказки «что жать» и звук
 - `/sal bear 45`, `/sal window 70`: пороги здоровья в процентах для «В МЕДВЕДЯ» и «ОКНО»
 - `/sal combo 4`: с какого числа комбо добивать

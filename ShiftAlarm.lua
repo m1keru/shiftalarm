@@ -13,7 +13,7 @@ local CAT_FORM = 768
 -- Целительное прикосновение, ранги 1-11: по умолчанию берётся старший изученный.
 local HEALING_TOUCH = { 5185, 5186, 5187, 5188, 5189, 6778, 8903, 9758, 9888, 9889, 25297 }
 local WHITE = "Interface\\Buttons\\WHITE8X8"
-local DEFAULTS = { point = "CENTER", x = 0, y = -150, combatOnly = true }
+local DEFAULTS = { point = "CENTER", x = 0, y = -150, combatOnly = true, scale = 1 }
 
 local db
 local root, red, yellow
@@ -50,8 +50,20 @@ local function known(spellID)
     return ok and not isSecret(v) and v == true
 end
 
+-- Тёмная плашка с цветной рамкой на весь frame; возвращает рамку. Непрозрачна: закрывает слои под собой.
+local function newPlate(frame, r, g, b)
+    local edge = frame:CreateTexture(nil, "BACKGROUND")
+    edge:SetAllPoints()
+    edge:SetColorTexture(r, g, b, 1)
+    local fill = frame:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT", 2, -2)
+    fill:SetPoint("BOTTOMRIGHT", -2, 2)
+    fill:SetColorTexture(0.08, 0.07, 0.06, 1)
+    return edge
+end
+
 -- Общее с NextPress.lua.
-ns.print, ns.manaCost, ns.known = print, manaCost, known
+ns.print, ns.manaCost, ns.known, ns.newPlate = print, manaCost, known, newPlate
 
 local function defaultHeal()
     for i = #HEALING_TOUCH, 1, -1 do
@@ -79,7 +91,7 @@ local function refreshCosts()
 end
 
 -- Предупреждение: невидимая полоса на весь root и окно от конца её заливки до правого края.
-local function newAlert(level, r, g, b, bgAlpha, label)
+local function newAlert(level, r, g, b, label)
     local bar = CreateFrame("StatusBar", nil, root)
     bar:SetAllPoints()
     bar:SetFrameLevel(root:GetFrameLevel() + level)
@@ -93,22 +105,9 @@ local function newAlert(level, r, g, b, bgAlpha, label)
 
     local box = CreateFrame("Frame", nil, window)
     box:SetAllPoints(root) -- во всю ширину root, видна только часть внутри окна
-    local bg = box:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, bgAlpha)
-    local edges = {
-        { "TOPLEFT", "TOPRIGHT", nil, 4 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 4 },
-        { "TOPLEFT", "BOTTOMLEFT", 4, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 4, nil },
-    }
-    for _, e in ipairs(edges) do
-        local t = box:CreateTexture(nil, "BORDER")
-        t:SetColorTexture(r, g, b, 1)
-        t:SetPoint(e[1])
-        t:SetPoint(e[2])
-        if e[3] then t:SetWidth(e[3]) else t:SetHeight(e[4]) end
-    end
+    newPlate(box, r, g, b)
     local text = box:CreateFontString(nil, "OVERLAY")
-    text:SetFont(STANDARD_TEXT_FONT, 26, "OUTLINE")
+    text:SetFont(STANDARD_TEXT_FONT, 16, "OUTLINE")
     text:SetTextColor(r, g, b)
     text:SetPoint("CENTER")
     text:SetText(label)
@@ -136,9 +135,17 @@ local function update()
     setThreshold(yellow, catCost and healCost and catCost + healCost, mana)
 end
 
+-- Отступы хранятся в единицах экрана: при смене масштаба блок остаётся на месте.
 local function savePosition()
     local point, _, relPoint, x, y = root:GetPoint()
-    db.point, db.relPoint, db.x, db.y = point, relPoint, x, y
+    db.point, db.relPoint, db.x, db.y = point, relPoint, x * db.scale, y * db.scale
+end
+
+local function place()
+    root:SetScale(db.scale)
+    root:ClearAllPoints()
+    root:SetPoint(db.point, UIParent, db.relPoint or db.point, db.x / db.scale, db.y / db.scale)
+    if ns.action then ns.action:SetScale(db.scale) end
 end
 
 local function setUnlocked(on)
@@ -153,7 +160,7 @@ local function setUnlocked(on)
             bar:SetValue(0)
             bar:Show()
         end
-        print("перетащи рамку мышью, потом /sal lock")
+        print("перетащи верхнюю плашку мышью, размер: /sal scale 120, потом /sal lock")
     else
         update()
     end
@@ -162,8 +169,8 @@ end
 
 local function build()
     root = CreateFrame("Frame", "ShiftAlarmFrame", UIParent)
-    root:SetSize(340, 64)
-    root:SetPoint(db.point, UIParent, db.relPoint or db.point, db.x, db.y)
+    root:SetSize(230, 28)
+    place()
     root:SetFrameStrata("HIGH")
     root:SetClampedToScreen(true)
     root:RegisterForDrag("LeftButton")
@@ -172,8 +179,8 @@ local function build()
         self:StopMovingOrSizing()
         savePosition()
     end)
-    yellow = newAlert(1, 1, 0.82, 0, 0.6, "НА ХИЛ НЕ ХВАТИТ")
-    red = newAlert(3, 1, 0.15, 0.15, 1, "НЕ ВЫХОДИ ИЗ ОБЛИКА") -- над жёлтым и закрывает его
+    yellow = newAlert(1, 1, 0.82, 0, "НА ХИЛ НЕ ХВАТИТ")
+    red = newAlert(3, 1, 0.15, 0.15, "НЕ ВЫХОДИ ИЗ ОБЛИКА") -- над жёлтым и закрывает его
 end
 
 local function status()
@@ -183,7 +190,7 @@ local function status()
         db.heal == 0 and "жёлтое выключено" or db.heal and ("заклинание " .. tostring(db.heal))
             or "старшее Целительное прикосновение",
         db.combatOnly and "только в бою" or "всегда"))
-    print("/sal unlock | lock | heal <id или название | off> | always | reset")
+    print("/sal unlock | lock | scale <50-200> | heal <id или название | off> | always | reset")
     print("/sal hint | sound | bear <% здоровья> | window <% здоровья> | combo <1-5> | stun <сек> | test")
 end
 
@@ -220,8 +227,15 @@ local function slash(msg)
         status()
     elseif cmd == "reset" then
         db.point, db.relPoint, db.x, db.y = DEFAULTS.point, nil, DEFAULTS.x, DEFAULTS.y
-        root:ClearAllPoints()
-        root:SetPoint(db.point, UIParent, db.point, db.x, db.y)
+        place()
+    elseif cmd == "scale" then
+        local n = tonumber(arg)
+        if not n or n < 50 or n > 200 then
+            print(string.format("масштаб %.0f%%, можно от 50 до 200: /sal scale 120", db.scale * 100))
+            return
+        end
+        db.scale = n / 100
+        place()
     elseif not (ns.slash and ns.slash(cmd, arg)) then
         status()
     end

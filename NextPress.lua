@@ -1,4 +1,4 @@
--- Блок «что делать сейчас» под предупреждением о мане: большая иконка и одна строка.
+-- Блок «что делать сейчас» под предупреждением о мане: иконка способности и подпись.
 --
 -- Точные мана, энергия, здоровье и (возможно) комбо в бою секретны. Поэтому:
 --   * что клиент говорит прямо (облик, хватает ли ресурса на кнопку, свои нажатия) решает код;
@@ -11,7 +11,8 @@ ns = ns or {}
 
 local WHITE = "Interface\\Buttons\\WHITE8X8"
 local MANA, ENERGY, COMBO = 0, 3, 4
-local WIDTH, HEIGHT, ICON = 340, 104, 92
+local WIDTH, ICON, LABEL = 150, 70, 24 -- ширина подписи, сторона иконки с рамкой, высота подписи
+local HEIGHT = ICON + 2 + LABEL
 local TICK = 0.1
 local GCD = 1.5          -- смена облика и мгновенное лечение
 local SHIFTING_GAIN = 40 -- энергия за Shifting Power
@@ -262,23 +263,25 @@ local function newLayer(level, r, g, b, kinds)
     end
     local box = CreateFrame("Frame", nil, parent)
     box:SetAllPoints(action)
-    local bg = box:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 1)
-    local stripe = box:CreateTexture(nil, "BORDER")
-    stripe:SetColorTexture(r, g, b, 1)
-    stripe:SetPoint("TOPLEFT")
-    stripe:SetPoint("BOTTOMLEFT")
-    stripe:SetWidth(4)
-    layer.icon = box:CreateTexture(nil, "ARTWORK")
-    layer.icon:SetSize(ICON, ICON)
-    layer.icon:SetPoint("LEFT", 8, 0)
-    layer.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    layer.text = box:CreateFontString(nil, "OVERLAY")
-    layer.text:SetFont(STANDARD_TEXT_FONT, 26, "OUTLINE")
-    layer.text:SetPoint("LEFT", layer.icon, "RIGHT", 10, 0)
-    layer.text:SetPoint("RIGHT", -6, 0)
-    layer.text:SetJustifyH("LEFT")
+    local slot = CreateFrame("Frame", nil, box)
+    slot:SetSize(ICON, ICON)
+    slot:SetPoint("TOP")
+    layer.slotEdge = ns.newPlate(slot, r, g, b)
+    layer.icon = slot:CreateTexture(nil, "ARTWORK")
+    layer.icon:SetPoint("TOPLEFT", 3, -3)
+    layer.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+    layer.timer = slot:CreateFontString(nil, "OVERLAY")
+    layer.timer:SetFont(STANDARD_TEXT_FONT, 26, "OUTLINE")
+    layer.timer:SetPoint("CENTER")
+    local caption = CreateFrame("Frame", nil, box)
+    caption:SetSize(WIDTH, LABEL)
+    caption:SetPoint("BOTTOM")
+    layer.captionEdge = ns.newPlate(caption, r, g, b)
+    layer.text = caption:CreateFontString(nil, "OVERLAY")
+    layer.text:SetFont(STANDARD_TEXT_FONT, 14, "OUTLINE")
+    layer.text:SetPoint("LEFT", 4, 0)
+    layer.text:SetPoint("RIGHT", -4, 0)
+    layer.text:SetWordWrap(false)
     top:Hide()
     return layer
 end
@@ -288,14 +291,18 @@ local function setGate(gate, threshold, value)
     gate:SetValue(value)
 end
 
--- wait: ресурса не хватает, иконка серая.
-local function show(layer, key, label, wait)
+-- wait: ресурса не хватает, всё серое. left: секунды поверх иконки.
+local function show(layer, key, label, wait, left)
     layer.key, layer.label, layer.wait = key, label, wait or false
     layer.icon:SetTexture(spellIcon(key))
     layer.icon:SetDesaturated(layer.wait)
     layer.text:SetText(label)
-    local c = layer.color
-    if wait then layer.text:SetTextColor(0.6, 0.6, 0.6) else layer.text:SetTextColor(c[1], c[2], c[3]) end
+    layer.timer:SetText(left and string.format("%.1f", left) or "")
+    local c = wait and { 0.6, 0.6, 0.6 } or layer.color
+    local r, g, b = c[1], c[2], c[3]
+    layer.slotEdge:SetColorTexture(r, g, b, 1)
+    layer.captionEdge:SetColorTexture(r, g, b, 1)
+    layer.text:SetTextColor(r, g, b)
     layer.top:Show()
 end
 
@@ -357,14 +364,14 @@ local function hintCat(mana)
     local label = finisher == "rip" and "РВИ" or "КУСАЙ"
     local short = not affordable(finisher)
     setGate(layers.finisher.gates[1], db.combo, combo)
-    show(layers.finisher, finisher, short and "ЖДИ\n" .. label or label, short)
+    show(layers.finisher, finisher, short and "ЖДИ: " .. label or label, short)
     -- Лишняя энергия усиливает только Bite; для Rip Сила нужна, лишь когда энергии нет.
     if reserve and (finisher == "bite" or short) then
         local g = layers.shiftFinisher.gates
         setGate(g[1], db.combo, combo)
         setGate(g[2], reserve, mana)
         setGate(g[3], 100 - SHIFTING_GAIN + 1, UnitPower("player", ENERGY))
-        show(layers.shiftFinisher, "shifting", spellName("shifting") .. "\nпотом " .. label)
+        show(layers.shiftFinisher, "shifting", "потом " .. label)
     end
 end
 
@@ -383,12 +390,12 @@ local function hintWindow(form, mana)
         -- Лечение нажато или уже не влезает: назад, пока противник стоит.
         if cost.cat then
             setGate(layers.back.gates[1], cost.cat, mana)
-            show(layers.back, "cat", string.format("НАЗАД В КОШКУ\n%.1f", left))
+            show(layers.back, "cat", "НАЗАД В КОШКУ", false, left)
         end
     elseif left >= GCD and spell.rejuv and cost.cat and cost.rejuv
         and setHealthGate(layers.window.gates[1], db.healAt) then
         setGate(layers.window.gates[2], cost.cat + cost.rejuv, mana)
-        show(layers.window, "rejuv", string.format("ОКНО %.1f\nЛЕЧИСЬ", left))
+        show(layers.window, "rejuv", "ЛЕЧИСЬ", false, left)
     end
 end
 
@@ -489,10 +496,11 @@ function ns.login(savedDB, root)
 
     action = CreateFrame("Frame", "ShiftAlarmAction", UIParent)
     action:SetSize(WIDTH, HEIGHT)
-    action:SetPoint("TOP", root, "BOTTOM", 0, -6)
+    action:SetScale(db.scale)
+    action:SetPoint("TOP", root, "BOTTOM", 0, -4)
     action:SetFrameStrata("HIGH")
     layers = {
-        base = newLayer(1, 1, 1, 1, {}),
+        base = newLayer(1, 0.9, 0.75, 0.45, {}),
         shift = newLayer(2, 0.4, 0.8, 1, { "atleast" }),
         finisher = newLayer(3, 1, 0.5, 0.1, { "atleast" }),
         shiftFinisher = newLayer(4, 0.4, 0.8, 1, { "atleast", "atleast", "below" }),
